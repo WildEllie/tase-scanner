@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TASE Scanner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #f8fafc;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+
+    label { font-size: 0.85rem; color: #94a3b8; }
+
+    select, input[type="number"] {
+      background: #1e2330;
+      border: 1px solid #2d3748;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus, input[type="number"]:focus {
+      border-color: #4f86f7;
+    }
+
+    input[type="number"] { width: 70px; }
+
+    button#refresh {
+      background: #4f86f7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 18px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button#refresh:hover { background: #3b72e8; }
+    button#refresh:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      width: 16px; height: 16px;
+      border: 2px solid #4f86f7;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section { margin-bottom: 36px; }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .section-filters {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      background: #1e2330;
+      border: 1px solid #2d3748;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      width: 200px;
+      outline: none;
+    }
+
+    .search-input:focus { border-color: #4f86f7; }
+
+    .dir-select {
+      background: #1e2330;
+      border: 1px solid #2d3748;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid #1e2a3a;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    thead th {
+      background: #151c28;
+      color: #64748b;
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 14px;
+      white-space: nowrap;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    thead th:hover { color: #94a3b8; }
+    thead th.sorted { color: #4f86f7; }
+
+    tbody tr {
+      border-top: 1px solid #1a2335;
+      transition: background 0.1s;
+    }
+
+    tbody tr:hover { background: #1a2235; }
+
+    td {
+      padding: 9px 14px;
+      white-space: nowrap;
+    }
+
+    td.rank { color: #475569; font-variant-numeric: tabular-nums; }
+    td.name { font-weight: 500; }
+    td.symbol { color: #64748b; font-size: 0.8rem; }
+    td.price { font-variant-numeric: tabular-nums; }
+
+    td.pos { color: #4ade80; font-variant-numeric: tabular-nums; }
+    td.neg { color: #f87171; font-variant-numeric: tabular-nums; }
+    td.neu { color: #94a3b8; font-variant-numeric: tabular-nums; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge.pos { background: #14532d; color: #4ade80; }
+    .badge.neg { background: #450a0a; color: #f87171; }
+    .badge.neu { background: #1e293b; color: #94a3b8; }
+
+    .empty {
+      text-align: center;
+      padding: 32px;
+      color: #475569;
+      font-size: 0.9rem;
+    }
+
+    .error-banner {
+      background: #450a0a;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .last-updated {
+      font-size: 0.78rem;
+      color: #475569;
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>TASE Scanner</h1>
+  <div class="controls">
+    <label for="nInput">Top</label>
+    <input type="number" id="nInput" value="10" min="1" max="200" />
+    <label for="periodSelect">Period</label>
+    <select id="periodSelect">
+      <option value="1h">1 Hour</option>
+      <option value="4h">4 Hours</option>
+      <option value="today" selected>Today</option>
+      <option value="1w">1 Week</option>
+      <option value="1m">1 Month</option>
+    </select>
+    <div class="spinner" id="spinner"></div>
+    <button id="refresh">Refresh</button>
+    <span class="last-updated" id="lastUpdated"></span>
+  </div>
+</header>
+
+<div class="error-banner" id="errorBanner"></div>
+
+<!-- STOCKS -->
+<div class="section">
+  <div class="section-header">
+    <h2>Top Stocks</h2>
+    <div class="section-filters">
+      <input class="search-input" id="stockSearch" type="text" placeholder="Search name or symbol…" />
+      <select class="dir-select" id="stockDir">
+        <option value="all">All</option>
+        <option value="gainers">Gainers</option>
+        <option value="losers">Losers</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="stocksTable">
+      <thead>
+        <tr>
+          <th data-col="rank">#</th>
+          <th data-col="name">Name</th>
+          <th data-col="symbol">Symbol</th>
+          <th data-col="price">Price (₪)</th>
+          <th data-col="change_ils">Δ ILS</th>
+          <th data-col="change_pct">Δ %</th>
+        </tr>
+      </thead>
+      <tbody id="stocksBody"><tr><td colspan="6" class="empty">Press Refresh to load data.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- INDEXES -->
+<div class="section">
+  <div class="section-header">
+    <h2>All Indexes</h2>
+    <div class="section-filters">
+      <input class="search-input" id="indexSearch" type="text" placeholder="Search index name…" />
+      <select class="dir-select" id="indexDir">
+        <option value="all">All</option>
+        <option value="gainers">Gainers</option>
+        <option value="losers">Losers</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="indexesTable">
+      <thead>
+        <tr>
+          <th data-col="name">Name</th>
+          <th data-col="symbol">Symbol</th>
+          <th data-col="price">Value</th>
+          <th data-col="change_ils">Δ ILS</th>
+          <th data-col="change_pct">Δ %</th>
+        </tr>
+      </thead>
+      <tbody id="indexesBody"><tr><td colspan="5" class="empty">Press Refresh to load data.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // -----------------------------------------------------------------------
+  // State
+  // -----------------------------------------------------------------------
+  let stocksData = [];
+  let indexesData = [];
+
+  let stockSort = { col: "change_pct", dir: -1 };
+  let indexSort = { col: "change_pct", dir: -1 };
+
+  // -----------------------------------------------------------------------
+  // Fetch
+  // -----------------------------------------------------------------------
+  async function fetchAll() {
+    const n = document.getElementById("nInput").value || 10;
+    const period = document.getElementById("periodSelect").value;
+    const spinner = document.getElementById("spinner");
+    const btn = document.getElementById("refresh");
+    const errBanner = document.getElementById("errorBanner");
+
+    spinner.style.display = "block";
+    btn.disabled = true;
+    errBanner.style.display = "none";
+
+    try {
+      const [sRes, iRes] = await Promise.all([
+        fetch(`/api/stocks?n=${n}&period=${period}`),
+        fetch(`/api/indexes?period=${period}`),
+      ]);
+
+      if (!sRes.ok || !iRes.ok) {
+        const msg = await (sRes.ok ? iRes : sRes).text();
+        throw new Error(msg);
+      }
+
+      const sData = await sRes.json();
+      const iData = await iRes.json();
+
+      stocksData = (sData.stocks || []).map((s, i) => ({ ...s, rank: i + 1 }));
+      indexesData = iData.indexes || [];
+
+      document.getElementById("lastUpdated").textContent =
+        "Updated " + new Date().toLocaleTimeString();
+
+      renderStocks();
+      renderIndexes();
+    } catch (err) {
+      errBanner.textContent = "Error loading data: " + err.message;
+      errBanner.style.display = "block";
+    } finally {
+      spinner.style.display = "none";
+      btn.disabled = false;
+    }
+  }
+
+  // -----------------------------------------------------------------------
+  // Render helpers
+  // -----------------------------------------------------------------------
+  function dirClass(val) {
+    if (val > 0) return "pos";
+    if (val < 0) return "neg";
+    return "neu";
+  }
+
+  function fmtChange(val) {
+    const sign = val > 0 ? "+" : "";
+    return sign + val.toFixed(4);
+  }
+
+  function fmtPct(val) {
+    const sign = val > 0 ? "+" : "";
+    return sign + val.toFixed(2) + "%";
+  }
+
+  function applyFilters(data, searchVal, dirVal) {
+    const q = searchVal.trim().toLowerCase();
+    return data.filter(row => {
+      if (q && !row.name.toLowerCase().includes(q) && !row.symbol.toLowerCase().includes(q)) return false;
+      if (dirVal === "gainers" && row.change_pct <= 0) return false;
+      if (dirVal === "losers" && row.change_pct >= 0) return false;
+      return true;
+    });
+  }
+
+  function applySortAndFilter(data, sortState, searchId, dirId) {
+    const search = document.getElementById(searchId).value;
+    const dir = document.getElementById(dirId).value;
+    const filtered = applyFilters(data, search, dir);
+    return [...filtered].sort((a, b) => {
+      const av = a[sortState.col] ?? 0;
+      const bv = b[sortState.col] ?? 0;
+      if (typeof av === "string") return av.localeCompare(bv) * sortState.dir;
+      return (av - bv) * sortState.dir;
+    });
+  }
+
+  // -----------------------------------------------------------------------
+  // Render stocks
+  // -----------------------------------------------------------------------
+  function renderStocks() {
+    const rows = applySortAndFilter(stocksData, stockSort, "stockSearch", "stockDir");
+    const tbody = document.getElementById("stocksBody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">No results.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map((s, i) => `
+      <tr>
+        <td class="rank">${i + 1}</td>
+        <td class="name">${esc(s.name)}</td>
+        <td class="symbol">${esc(s.symbol)}</td>
+        <td class="price">${s.price.toFixed(2)}</td>
+        <td class="${dirClass(s.change_ils)}">${fmtChange(s.change_ils)}</td>
+        <td><span class="badge ${dirClass(s.change_pct)}">${fmtPct(s.change_pct)}</span></td>
+      </tr>`).join("");
+
+    updateSortHeaders("stocksTable", stockSort);
+  }
+
+  // -----------------------------------------------------------------------
+  // Render indexes
+  // -----------------------------------------------------------------------
+  function renderIndexes() {
+    const rows = applySortAndFilter(indexesData, indexSort, "indexSearch", "indexDir");
+    const tbody = document.getElementById("indexesBody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">No results.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows.map(ix => `
+      <tr>
+        <td class="name">${esc(ix.name)}</td>
+        <td class="symbol">${esc(ix.symbol)}</td>
+        <td class="price">${ix.price.toLocaleString()}</td>
+        <td class="${dirClass(ix.change_ils)}">${fmtChange(ix.change_ils)}</td>
+        <td><span class="badge ${dirClass(ix.change_pct)}">${fmtPct(ix.change_pct)}</span></td>
+      </tr>`).join("");
+
+    updateSortHeaders("indexesTable", indexSort);
+  }
+
+  // -----------------------------------------------------------------------
+  // Sort headers
+  // -----------------------------------------------------------------------
+  function updateSortHeaders(tableId, sortState) {
+    const table = document.getElementById(tableId);
+    table.querySelectorAll("thead th").forEach(th => {
+      th.classList.toggle("sorted", th.dataset.col === sortState.col);
+    });
+  }
+
+  function bindSortHeaders(tableId, sortState, renderFn) {
+    document.getElementById(tableId).querySelectorAll("thead th").forEach(th => {
+      th.addEventListener("click", () => {
+        if (sortState.col === th.dataset.col) {
+          sortState.dir *= -1;
+        } else {
+          sortState.col = th.dataset.col;
+          sortState.dir = th.dataset.col === "name" || th.dataset.col === "symbol" ? 1 : -1;
+        }
+        renderFn();
+      });
+    });
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  // -----------------------------------------------------------------------
+  // Wire up events
+  // -----------------------------------------------------------------------
+  document.getElementById("refresh").addEventListener("click", fetchAll);
+
+  bindSortHeaders("stocksTable", stockSort, renderStocks);
+  bindSortHeaders("indexesTable", indexSort, renderIndexes);
+
+  document.getElementById("stockSearch").addEventListener("input", renderStocks);
+  document.getElementById("stockDir").addEventListener("change", renderStocks);
+  document.getElementById("indexSearch").addEventListener("input", renderIndexes);
+  document.getElementById("indexDir").addEventListener("change", renderIndexes);
+</script>
+</body>
+</html>
